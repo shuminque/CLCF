@@ -100,16 +100,18 @@
                             th:text="${placement_area.area}"></option>
                 </select>            </div>
             <div class="col-md-6 mb-3">
-                日期<input type="date" class="form-control" id="date" value="">
+                <label for="date">操作日期</label>
+                <input type="date" class="form-control" id="date" value="">
             </div>
         </div>
         <button type="submit" class="btn btn-custom w-100">提交返库</button>
     </form>
 </div>
 <script src="/static/js/bootstrap@5.1.0_dist_js_bootstrap.bundle.js"></script>
+<script src="/static/js/shipment-operation-date.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const today = new Date().toISOString().split('T')[0];
+        const today = shipmentToday();
         document.getElementById('date').value = today;
     });
     document.getElementById('stockOutForm').addEventListener('submit', function(event) {
@@ -121,7 +123,7 @@
         const furnaceNumber = document.getElementById('furnaceNumber').value;
         const weight = document.getElementById('weight').value;
         const area = document.getElementById('area').value;
-        const date = document.getElementById('date').value || new Date().toISOString().split('T')[0];
+        const date = document.getElementById('date').value || shipmentToday();
         const data = {
             steelType,
             steelGrade,
@@ -162,7 +164,7 @@
         document.getElementById('tradeMode').value = '';
         document.getElementById('furnaceNumber').value = '';
         document.getElementById('area').value = '';
-        document.getElementById('date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('date').value = shipmentToday();
         $('#furnaceNumber').focus();
     }
 </script>

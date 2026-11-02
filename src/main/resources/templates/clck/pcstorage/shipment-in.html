@@ -52,16 +52,17 @@
             </select>
         </div>
         <div class="mb-3">
-            <label for="date" class="form-label">日期</label>
+            <label for="date" class="form-label">操作日期</label>
             <input type="date" class="form-control" id="date" value="">
         </div>
         <button type="submit" class="btn btn-custom w-100">提交入库</button>
     </form>
 </div>
 <script src="/static/js/bootstrap@5.1.0_dist_js_bootstrap.bundle.js"></script>
+<script src="/static/js/shipment-operation-date.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const today = new Date().toISOString().split('T')[0];
+        const today = shipmentToday();
         document.getElementById('date').value = today;
         document.getElementById('uniqueIdentifier').focus(); // 自动聚焦到材料ID输入框
     });
@@ -69,7 +70,7 @@
         event.preventDefault();
         const uniqueIdentifier = document.getElementById('uniqueIdentifier').value;
         const area = document.getElementById('area').value;
-        const date = document.getElementById('date').value || new Date().toISOString().split('T')[0];
+        const date = document.getElementById('date').value || shipmentToday();
         stockIn({ uniqueIdentifier, date, area});
     });
     function stockIn(data) {
@@ -78,7 +79,7 @@
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ uniqueIdentifier: data.uniqueIdentifier,operationType:'入库',placementArea:data.area})
+            body: JSON.stringify({ uniqueIdentifier: data.uniqueIdentifier, operationType: '入库', placementArea: data.area, date: data.date })
         }).then(response => {
             if (response.ok) {
                 console.log("入库成功", data);
@@ -97,7 +98,7 @@
     function clearForm() {
         document.getElementById('uniqueIdentifier').value = '';
         document.getElementById('area').value= '';
-        document.getElementById('date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('date').value = shipmentToday();
         $('#uniqueIdentifier').focus();
     }
 

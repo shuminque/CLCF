@@ -43,23 +43,24 @@
             <input type="text" class="form-control" id="uniqueIdentifier" placeholder="请输入材料ID" required autocomplete="off">
         </div>
         <div class="mb-3">
-            <label for="date" class="form-label">日期</label>
+            <label for="date" class="form-label">操作日期</label>
             <input type="date" class="form-control" id="date" value="">
         </div>
         <button type="submit" class="btn btn-custom w-100">提交出库</button>
     </form>
 </div>
 <script src="/static/js/bootstrap@5.1.0_dist_js_bootstrap.bundle.js"></script>
+<script src="/static/js/shipment-operation-date.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const today = new Date().toISOString().split('T')[0];
+        const today = shipmentToday();
         document.getElementById('date').value = today;
         document.getElementById('uniqueIdentifier').focus(); // 自动聚焦到材料ID输入框
     });
     document.getElementById('stockOutForm').addEventListener('submit', function(event) {
         event.preventDefault();
         const uniqueIdentifier = document.getElementById('uniqueIdentifier').value;
-        const date = document.getElementById('date').value || new Date().toISOString().split('T')[0];
+        const date = document.getElementById('date').value || shipmentToday();
         stockOut({ uniqueIdentifier, date });
     });
     function stockOut(data) {
@@ -68,7 +69,7 @@
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ uniqueIdentifier: data.uniqueIdentifier })
+            body: JSON.stringify({ uniqueIdentifier: data.uniqueIdentifier, date: data.date })
         }).then(response => {
             if (response.ok) {
                 console.log("出库成功", data);
@@ -86,7 +87,7 @@
 
     function clearForm() {
         document.getElementById('uniqueIdentifier').value = '';
-        document.getElementById('date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('date').value = shipmentToday();
         $('#uniqueIdentifier').focus();
     }
 

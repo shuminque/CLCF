@@ -27,9 +27,9 @@ public interface ShipmentDetailsService {
     void updateShipmentDetail(ShipmentDetails shipmentDetails);
     boolean deleteShipmentDetailById(int id);
     boolean batchDeleteShipmentDetails(List<Integer> ids);
-    void updateOperationTypeByUniqueIdentifier(String uniqueIdentifier, String operationType, String placementArea) throws Exception;
-    void stockOut(String uniqueIdentifier) throws Exception;
-    void tuiHuo(String uniqueIdentifier) throws Exception;
+    void updateOperationTypeByUniqueIdentifier(String uniqueIdentifier, String operationType, String placementArea, Date operationTime) throws Exception;
+    void stockOut(String uniqueIdentifier, Date operationTime) throws Exception;
+    void tuiHuo(String uniqueIdentifier, Date operationTime) throws Exception;
     String transfer(String uniqueIdentifier, String placementArea) throws Exception;  // 新增的方法
     void returnToStock(String uniqueIdentifier, double weight, String placementArea)throws Exception;
     List<ShipmentDetails> getStockStatusBeforeCutoffDate(Map<String, Object> params);

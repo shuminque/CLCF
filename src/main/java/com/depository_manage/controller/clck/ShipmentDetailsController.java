@@ -13,8 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -30,6 +30,13 @@ public class ShipmentDetailsController {
 
     @Autowired
     private DailyCounterService dailyCounterService;
+
+    private Date parseOperationTime(String date) {
+        if (date == null || date.trim().isEmpty()) {
+            return new Date(); // 兼容未提供日期的 PDA 等调用方。
+        }
+        return Date.from(LocalDate.parse(date.trim()).atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
 
     @GetMapping("/material-options")
     public ResponseEntity<List<Map<String, String>>> getMaterialOptions(@RequestParam String steelMill) {
@@ -122,7 +129,8 @@ public class ShipmentDetailsController {
             String uniqueIdentifier = request.get("uniqueIdentifier");
             String operationType = request.get("operationType");
             String placementArea = request.get("placementArea");
-            shipmentDetailsService.updateOperationTypeByUniqueIdentifier(uniqueIdentifier, operationType, placementArea);
+            shipmentDetailsService.updateOperationTypeByUniqueIdentifier(
+                    uniqueIdentifier, operationType, placementArea, parseOperationTime(request.get("date")));
             return ResponseEntity.ok().build();
         } catch (Exception e) {
             return ResponseEntity.status(400).body(null);  // Return 400 Bad Request if duplicate entry is attempted
@@ -132,7 +140,7 @@ public class ShipmentDetailsController {
     public ResponseEntity<Void> tuiHuo(@RequestBody Map<String, String> request) {
         try {
             String uniqueIdentifier = request.get("uniqueIdentifier");
-            shipmentDetailsService.tuiHuo(uniqueIdentifier);
+            shipmentDetailsService.tuiHuo(uniqueIdentifier, parseOperationTime(request.get("date")));
             return ResponseEntity.ok().build();
         } catch (Exception e) {
             return ResponseEntity.status(400).body(null);  // Return 400 Bad Request if stock out is not allowed
@@ -142,7 +150,7 @@ public class ShipmentDetailsController {
     public ResponseEntity<Void> stockOut(@RequestBody Map<String, String> request) {
         try {
             String uniqueIdentifier = request.get("uniqueIdentifier");
-            shipmentDetailsService.stockOut(uniqueIdentifier);
+            shipmentDetailsService.stockOut(uniqueIdentifier, parseOperationTime(request.get("date")));
             return ResponseEntity.ok().build();
         } catch (Exception e) {
             return ResponseEntity.status(400).body(null);  // Return 400 Bad Request if stock out is not allowed
@@ -178,6 +186,7 @@ public class ShipmentDetailsController {
     @PostMapping("/returnPC")
     public ResponseEntity<List<ShipmentDetails>> returnPC(@RequestBody Map<String, String> request) {
         try {
+            Date operationTime = parseOperationTime(request.get("date"));
             List<ShipmentDetails> shipments = new ArrayList<>();
             ShipmentDetails shipment = new ShipmentDetails();
             shipment.setSteelMill(request.get("steelType"));
@@ -199,11 +208,8 @@ public class ShipmentDetailsController {
                 shipment.setDeliveryPoint(lastShipment.getDeliveryPoint());
                 shipment.setPurchaser(lastShipment.getPurchaser());
             }
-            String dateString = request.get("date");
-            SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
-            Date date = dateFormat.parse(dateString);
-            shipment.setTime(date);
-            shipment.setArrivalDate(date);
+            shipment.setTime(operationTime);
+            shipment.setArrivalDate(operationTime);
             LocalDate today = LocalDate.now();
             int counter = dailyCounterService.findAndUpdateCounterByDate(today); // 查询并更新序号
             String index = String.valueOf(counter);

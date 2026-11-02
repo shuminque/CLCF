@@ -104,7 +104,7 @@ public class ShipmentDetailsServiceImpl implements ShipmentDetailsService {
         return shipmentDetailsMapper.batchDeleteShipmentDetails(ids) > 0;
     }
     @Override
-    public void updateOperationTypeByUniqueIdentifier(String uniqueIdentifier, String operationType, String placementArea) throws Exception {
+    public void updateOperationTypeByUniqueIdentifier(String uniqueIdentifier, String operationType, String placementArea, Date operationTime) throws Exception {
         if ("入库".equals(operationType)) {
             if (!canStockIn(uniqueIdentifier)) {
                 throw new Exception("该批次号已入库，不能重复入库");
@@ -134,14 +134,14 @@ public class ShipmentDetailsServiceImpl implements ShipmentDetailsService {
             stockOutRecord.setBundleCount(stockInRecord.getBundleCount());
             stockOutRecord.setPlacementArea(placementArea);
             stockOutRecord.setPurchaser(stockInRecord.getPurchaser());
-            stockOutRecord.setTime(new Date()); // 设置当前时间
+            stockOutRecord.setTime(operationTime);
             shipmentDetailsMapper.insertShipmentDetail(stockOutRecord);
         }else {
             ShipmentDetails updateRecord = new ShipmentDetails();
             updateRecord.setUniqueIdentifier(uniqueIdentifier);
             updateRecord.setOperationType(operationType);
             updateRecord.setPlacementArea(placementArea);
-            updateRecord.setTime(new Date()); // 设置当前时间
+            updateRecord.setTime(operationTime);
             shipmentDetailsMapper.updateOperationTypeByUniqueIdentifier(updateRecord);
         }
     }
@@ -152,7 +152,7 @@ public class ShipmentDetailsServiceImpl implements ShipmentDetailsService {
     }
 
     @Override
-    public void stockOut(String uniqueIdentifier) throws Exception {
+    public void stockOut(String uniqueIdentifier, Date operationTime) throws Exception {
         int netStockInCount = shipmentDetailsMapper.getNetStockInCountByUniqueIdentifier(uniqueIdentifier);
         if (netStockInCount <= 0) {
             throw new Exception("当前批次号没有可出库的库存");
@@ -183,13 +183,13 @@ public class ShipmentDetailsServiceImpl implements ShipmentDetailsService {
             stockOutRecord.setPurchaser(stockInRecord.getPurchaser());
             stockOutRecord.setState(stockInRecord.getState());
 
-            stockOutRecord.setTime(new Date()); // 设置当前时间
+            stockOutRecord.setTime(operationTime);
             // 插入出库记录
             shipmentDetailsMapper.insertShipmentDetail(stockOutRecord);
         }
     }
     @Override
-    public void tuiHuo(String uniqueIdentifier) throws Exception {
+    public void tuiHuo(String uniqueIdentifier, Date operationTime) throws Exception {
         int netStockInCount = shipmentDetailsMapper.getNetStockInCountByUniqueIdentifier(uniqueIdentifier);
         if (netStockInCount <= 0) {
             throw new Exception("当前批次号没有可退货的库存");
@@ -222,7 +222,7 @@ public class ShipmentDetailsServiceImpl implements ShipmentDetailsService {
         returnRecord.setPlacementArea(stockInRecord.getPlacementArea());
         returnRecord.setPurchaser(stockInRecord.getPurchaser());
         returnRecord.setState(stockInRecord.getState());
-        returnRecord.setTime(new Date()); // 设置当前时间
+        returnRecord.setTime(operationTime);
         shipmentDetailsMapper.insertShipmentDetail(returnRecord);
     }
     @Override
