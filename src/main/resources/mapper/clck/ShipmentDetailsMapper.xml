@@ -71,7 +71,7 @@
     </select>
 
     <!-- 插入操作 -->
-    <insert id="insertShipmentDetail" parameterType="com.depository_manage.entity.ShipmentDetails">
+    <insert id="insertShipmentDetail" parameterType="com.depository_manage.entity.ShipmentDetails" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO shipment_details (
             unique_identifier, invoice_number, customer, trade_mode, delivery_point, arrival_port_date,
             arrival_date, steel_grade, dimensions, weight, steel_mill, furnace_number, invoice_application,
@@ -84,7 +84,7 @@
     </insert>
 
     <!-- 批量插入操作 -->
-    <insert id="insertShipmentDetails" parameterType="java.util.List">
+    <insert id="insertShipmentDetails" parameterType="java.util.List" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO shipment_details (
         unique_identifier, invoice_number, customer, trade_mode, delivery_point, arrival_port_date,
         arrival_date, steel_grade, dimensions, weight, steel_mill, furnace_number, invoice_application,
