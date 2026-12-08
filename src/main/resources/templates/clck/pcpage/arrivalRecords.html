@@ -256,9 +256,9 @@
             </div>
         </div>
         <div class="layui-form-item">
-            <label class="layui-form-label">时间:</label>
+            <label class="layui-form-label" for="editArrivalDate">到货日期:</label>
             <div class="layui-input-block">
-                <input type="text" name="time" id="date2" class="layui-input">
+                <input type="text" name="arrivalDate" id="editArrivalDate" class="layui-input">
             </div>
         </div>
 
@@ -627,7 +627,7 @@
                     layui.use('laydate', function() {
                         var laydate = layui.laydate;
                         laydate.render({
-                            elem: layero.find('#date2')[0], // 此处使用jQuery找到模态框中的输入框
+                            elem: layero.find('#editArrivalDate')[0],
                             type: 'date',
                             format: 'yyyy-MM-dd'
                         });
@@ -636,7 +636,7 @@
                     layui.form.val('editGradeFormFilter', {
                         'id': data.id,
                         'operationType': data.operationType,
-                        'time': data.time ? formatDate(data.time) : formatDate(new Date()), // 使用当前时间
+                        'arrivalDate': formatDate(data.arrivalDate),
                         'steelMill': data.steelMill,
                         'customer': data.customer,
                         'steelGrade': data.steelGrade,

@@ -11,11 +11,11 @@ const script = html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 function setup(rows = []) {
     const events = {}, reloads = [], exports = [], messages = [];
     const cells = {tradeMode: {innerText: ''}, weight: {innerText: ''}};
-    let options, exportClick;
+    let options, exportClick, editValues;
     function $(selector) {
         if (selector === '#operationType') throw new Error('Removed search control must not be accessed');
         return {
-            length: 0, click() {}, append() {},
+            length: 0, click() {}, append() {}, html() { return ''; },
             val() { return selector === '#date' ? '2026-10-01 - 2026-10-31' : ''; },
             on(event, callback) {
                 if (selector === '#customExportButton' && event === 'click') exportClick = callback;
@@ -24,6 +24,7 @@ function setup(rows = []) {
     }
     vm.runInNewContext(script, {
         $, console,
+        layer: {open(config) { config.success({find: () => []}); }},
         document: {
             addEventListener() {},
             getElementsByClassName() {
@@ -46,7 +47,11 @@ function setup(rows = []) {
             use(modules, callback) { callback(); },
             layer: {msg(message) { messages.push(message); }},
             laydate: {render() {}},
-            form: {on(event, callback) { events[event] = callback; }},
+            form: {
+                on(event, callback) { events[event] = callback; },
+                val(filter, values) { editValues = values; },
+                render() {}
+            },
             table: {
                 cache: {recordTable: rows},
                 render(config) {
@@ -59,6 +64,10 @@ function setup(rows = []) {
     });
     return {
         options, reloads, cells, exports, messages,
+        openEditor(data) {
+            events['tool(recordTableFilter)']({event: 'edit', data});
+            return editValues;
+        },
         search(fields = {}) {
             const field = Object.fromEntries(['uniqueIdentifier', 'steelMill', 'steelGrade', 'tradeMode',
                 'dimensions', 'purchaser', 'customer', 'furnaceNumber', 'supplierBatchNumber',
@@ -72,6 +81,16 @@ function setup(rows = []) {
         }
     };
 }
+
+test('arrival editor uses the arrival date as its date field and leaves missing dates empty', () => {
+    const editor = html.match(/<script[^>]*id="editGradeModelTemplate"[^>]*>([\s\S]*?)<\/script>/)[1];
+    assert.match(editor, /<input\b[^>]*name="arrivalDate"/);
+    assert.doesNotMatch(editor, /<input\b[^>]*name="time"/);
+    const page = setup();
+    const row = {arrivalDate: '2026-10-19T00:00:00', time: '2026-10-26T12:34:56'};
+    assert.equal(page.openEditor(row).arrivalDate, '2026-10-19');
+    assert.equal(page.openEditor({...row, arrivalDate: null}).arrivalDate, '');
+});
 
 test('initial and subsequent arrival searches use the dedicated endpoint; flow page keeps its endpoint', () => {
     const page = setup();

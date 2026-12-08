@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.Assert.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 public class ArrivalRecordsTest {
@@ -127,6 +128,20 @@ public class ArrivalRecordsTest {
                 .andExpect(jsonPath("$.data.length()").value(3));
         mvc.perform(get("/shipment")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(12));
+    }
+
+    @Test
+    public void editingArrivalDateMovesTheRecordBetweenDateFiltersAndPreservesOperationTime() throws Exception {
+        int id = insert("M1", "入库", 1000);
+        java.util.Date originalTime = service.getShipmentDetailById(id).getTime();
+        mvc.perform(put("/shipment/update/{id}", id).contentType("application/json")
+                        .content("{\"arrivalDate\":\"2026-10-20\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/shipment/arrivals").param("startDate", "2026-10-19").param("endDate", "2026-10-19"))
+                .andExpect(jsonPath("$.count").value(0));
+        mvc.perform(get("/shipment/arrivals").param("startDate", "2026-10-20").param("endDate", "2026-10-20"))
+                .andExpect(jsonPath("$.count").value(1)).andExpect(jsonPath("$.data[0].id").value(id));
+        assertEquals(originalTime, service.getShipmentDetailById(id).getTime());
     }
 
     @Test
