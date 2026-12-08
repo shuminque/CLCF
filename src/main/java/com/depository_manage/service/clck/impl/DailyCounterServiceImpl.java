@@ -4,6 +4,7 @@ import com.depository_manage.entity.clck.DailyCounter;
 import com.depository_manage.mapper.clck.DailyCounterMapper;
 import com.depository_manage.service.clck.DailyCounterService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -42,18 +43,19 @@ public class DailyCounterServiceImpl implements DailyCounterService {
     public void deleteById(Integer id) {dailyCounterMapper.deleteById(id);}
 
     @Override
+    @Transactional("clckTransactionManager")
     public Integer findAndUpdateCounterByDate(LocalDate date) {
-        Integer counter = dailyCounterMapper.findCounterByDate(date);
-        if (counter == null) {
-            counter = 1;
-            DailyCounter dailyCounter = new DailyCounter();
-            dailyCounter.setDate(date);
-            dailyCounter.setCounter(counter);
-            dailyCounterMapper.insert(dailyCounter); // 插入新日期的记录
-        } else {
-            counter++; // 序号加一
-            dailyCounterMapper.updateCounterByDate(date, counter); // 更新序号
+        return reserveCounters(date, 1);
+    }
+
+    @Override
+    @Transactional("clckTransactionManager")
+    public int reserveCounters(LocalDate date, int count) {
+        if (count <= 0) {
+            throw new IllegalArgumentException("count must be positive");
         }
-        return counter;
+        // daily_counter.date is unique. The upsert locks the row until the transaction completes.
+        dailyCounterMapper.incrementCounter(date, count);
+        return dailyCounterMapper.findCounterByDate(date) - count + 1;
     }
 }

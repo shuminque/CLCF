@@ -18,5 +18,6 @@ public interface DailyCounterService {
 
     void deleteById(Integer id);
     Integer findAndUpdateCounterByDate(LocalDate date);
+    int reserveCounters(LocalDate date, int count);
 
 }

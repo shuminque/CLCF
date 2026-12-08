@@ -1,13 +1,13 @@
 package com.depository_manage.controller;
 
 import com.depository_manage.entity.ShipmentDetails;
-import com.depository_manage.service.clck.DailyCounterService;
-import com.depository_manage.service.clck.ShipmentDetailsService;
+import com.depository_manage.service.clck.ShipmentImportService;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,10 +16,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 // Import the necessary Spring annotations and types
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.io.InputStream;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
@@ -27,9 +25,7 @@ import java.util.*;
 public class FileUploadController {
 
     @Autowired
-    private ShipmentDetailsService shipmentDetailsService;
-    @Autowired
-    private DailyCounterService dailyCounterService;
+    private ShipmentImportService shipmentImportService;
     @PostMapping
     public ResponseEntity<List<ShipmentDetails>> handleFileUpload(@RequestParam("file") MultipartFile file,
                                                                   @RequestParam("invoiceNumber") String invoiceNumber,
@@ -41,7 +37,8 @@ public class FileUploadController {
                 @RequestParam("arrivalDate") @DateTimeFormat(pattern="yyyy-MM-dd") Date arrivalDate,
                                                                   @RequestParam("steelGrade") String steelGrade,
                                                                   @RequestParam("steelType") String steelType,
-                                                                  @RequestParam("steelSize") String steelSize){
+                                                                  @RequestParam("steelSize") String steelSize,
+                                                                  @RequestHeader(value = "Idempotency-Key", required = false) String requestKey){
         List<ShipmentDetails> shipments = new ArrayList<>();
         try (InputStream inputStream = file.getInputStream()) {
             Workbook workbook;
@@ -52,22 +49,17 @@ public class FileUploadController {
             } else {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null); // Bad request if file type is unsupported
             }
-            Sheet sheet = workbook.getSheetAt(0); // Assuming there is at least one sheet
-            for (Row row : sheet) {
-                if (row.getRowNum() == 0) continue; // Skip header row
-                ShipmentDetails shipment = parseShipmentDetails(row,invoiceNumber, customer,tradeMode,deliveryPoint,purchaser,
-                        arrivalPortDate,arrivalDate,steelGrade,steelType,steelSize);
-                if (shipment != null) {
-                    LocalDate today = LocalDate.now();
-                    int counter = dailyCounterService.findAndUpdateCounterByDate(today); // 查询并更新序号
-                    String index = String.valueOf(counter);
-                    String uniqueIdentifier = today.format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + index; // 生成唯一标识符
-                    shipment.setUniqueIdentifier(uniqueIdentifier);
-                    shipments.add(shipment);
+            try (Workbook excel = workbook) {
+                for (Row row : excel.getSheetAt(0)) {
+                    if (row.getRowNum() == 0) continue;
+                    ShipmentDetails shipment = parseShipmentDetails(row,invoiceNumber, customer,tradeMode,deliveryPoint,purchaser,
+                            arrivalPortDate,arrivalDate,steelGrade,steelType,steelSize);
+                    if (shipment != null) shipments.add(shipment);
                 }
             }
-            List<ShipmentDetails> savedShipments = shipmentDetailsService.saveAll(shipments);
-            return ResponseEntity.ok(savedShipments);
+            return ResponseEntity.ok(shipmentImportService.importShipments(requestKey, shipments));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatus()).build();
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -84,7 +76,8 @@ public class FileUploadController {
                                                                   @RequestParam("arrivalDate") @DateTimeFormat(pattern="yyyy-MM-dd") Date arrivalDate,
                                                                   @RequestParam("steelGrade") String steelGrade,
                                                                   @RequestParam("steelType") String steelType,
-                                                                  @RequestParam("steelSize") String steelSize){
+                                                                  @RequestParam("steelSize") String steelSize,
+                                                                  @RequestHeader(value = "Idempotency-Key", required = false) String requestKey){
         List<ShipmentDetails> shipments = new ArrayList<>();
         try (InputStream inputStream = file.getInputStream()) {
             Workbook workbook;
@@ -95,22 +88,17 @@ public class FileUploadController {
             } else {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null); // Bad request if file type is unsupported
             }
-            Sheet sheet = workbook.getSheetAt(0); // Assuming there is at least one sheet
-            for (Row row : sheet) {
-                if (row.getRowNum() == 0) continue; // Skip header row
-                ShipmentDetails shipment = parseFreeUpod(row,invoiceNumber, customer,tradeMode,deliveryPoint,purchaser,
-                        arrivalPortDate,arrivalDate,steelGrade,steelType,steelSize);
-                if (shipment != null) {
-                    LocalDate today = LocalDate.now();
-                    int counter = dailyCounterService.findAndUpdateCounterByDate(today); // 查询并更新序号
-                    String index = String.valueOf(counter);
-                    String uniqueIdentifier = today.format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + index; // 生成唯一标识符
-                    shipment.setUniqueIdentifier(uniqueIdentifier);
-                    shipments.add(shipment);
+            try (Workbook excel = workbook) {
+                for (Row row : excel.getSheetAt(0)) {
+                    if (row.getRowNum() == 0) continue;
+                    ShipmentDetails shipment = parseFreeUpod(row,invoiceNumber, customer,tradeMode,deliveryPoint,purchaser,
+                            arrivalPortDate,arrivalDate,steelGrade,steelType,steelSize);
+                    if (shipment != null) shipments.add(shipment);
                 }
             }
-            List<ShipmentDetails> savedShipments = shipmentDetailsService.saveAll(shipments);
-            return ResponseEntity.ok(savedShipments);
+            return ResponseEntity.ok(shipmentImportService.importShipments(requestKey, shipments));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatus()).build();
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();

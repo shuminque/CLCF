@@ -22,5 +22,5 @@ public interface DailyCounterMapper {
 
     Integer findCounterByDate(LocalDate date);
 
-    void updateCounterByDate(@Param("date") LocalDate date, @Param("counter") Integer counter);
+    void incrementCounter(@Param("date") LocalDate date, @Param("count") int count);
 }

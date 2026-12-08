@@ -36,13 +36,12 @@
     </delete>
 
     <select id="findCounterByDate" parameterType="java.time.LocalDate" resultType="java.lang.Integer">
-        SELECT counter FROM daily_counter WHERE date = #{date}
+        SELECT counter FROM daily_counter WHERE date = #{date} FOR UPDATE
     </select>
 
-    <update id="updateCounterByDate" parameterType="java.util.Map">
-        UPDATE daily_counter
-        SET counter = #{counter}
-        WHERE date = #{date}
-    </update>
+    <insert id="incrementCounter">
+        INSERT INTO daily_counter (date, counter) VALUES (#{date}, #{count})
+        ON DUPLICATE KEY UPDATE counter = counter + #{count}
+    </insert>
 
 </mapper>

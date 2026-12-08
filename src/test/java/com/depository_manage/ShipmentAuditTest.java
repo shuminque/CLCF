@@ -242,7 +242,7 @@ public class ShipmentAuditTest {
         factory.addAspect(new ShipmentAuditAspect(repository, json, transactions));
         FileUploadController controller = factory.getProxy();
         assertEquals(400, controller.handleFileUpload(new MockMultipartFile("file", "unsupported.csv", "text/plain", new byte[0]),
-                "", "customer", "trade", "ZAB", "buyer", new Date(), new Date(), "grade", "mill", "FB").getStatusCodeValue());
+                "", "customer", "trade", "ZAB", "buyer", new Date(), new Date(), "grade", "mill", "FB", null).getStatusCodeValue());
         assertEquals(1, logs().size());
         assertEquals("FAILED", logs().get(0).get("change_type"));
         assertEquals("unsupported.csv", logs().get(0).get("source_file"));

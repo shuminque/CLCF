@@ -9,6 +9,7 @@
     <script type="text/javascript" src="/static/js/http_unpkg.com_html5-qrcode.js" charset="utf-8"></script>
     <script type="text/javascript" src="/static/js/jquery-2.1.0.js" charset="utf-8"></script>
     <script type="text/javascript" src="/static/js/jquery.qrcode.js" charset="utf-8"></script>
+    <script src="/static/js/shipment-upload.js" charset="utf-8"></script>
     <style>
         @media print {
             body * {
@@ -171,40 +172,7 @@
         });
     });
     function uploadFile() {
-        const fileInput = document.getElementById('excelFile');
-        const file = fileInput.files[0];
-        const formData = new FormData();
-        formData.append("file", file);
-        if (!file) {
-            layer.alert("请选择导入文件！");
-            return; // 停止函数执行
-        }
-        // 添加表单字段
-        formData.append("invoiceNumber", document.getElementById('invoiceNumber').value);
-        formData.append("customer", document.getElementById('customer').value);
-        formData.append("tradeMode", document.getElementById('tradeMode').value);
-        formData.append("deliveryPoint", document.getElementById('deliveryPoint').value);
-        formData.append("purchaser", document.getElementById('purchaser').value);
-        formData.append("arrivalPortDate", document.getElementById('arrivalPortDate').value);
-        formData.append("arrivalDate", document.getElementById('arrivalDate').value);
-        formData.append("steelGrade", document.getElementById('steelGrade').value);
-        formData.append("steelType", document.getElementById('steelType').value);
-        formData.append("steelSize", document.getElementById('steelSize').value);
-        fetch('/upload/freeUpod', {
-            method: 'POST',
-            body: formData
-        })
-            .then(response => response.json())
-            .then(data => {
-                console.log('Success:', data);
-                displayData(data);
-                generateQRCode(data);
-                document.getElementById('excelFile').value = '';
-            })
-            .catch(error => {
-                layer.alert("导入文件格式不匹配，请重新选择文件")
-                console.error('Error:', error);
-            });
+        submitShipmentUpload('/upload/freeUpod', displayData, generateQRCode);
     }
     function displayData(shipments) {
         layui.use('table', function() {
