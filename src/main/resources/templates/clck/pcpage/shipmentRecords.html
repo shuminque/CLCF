@@ -192,6 +192,18 @@
             </div>
         </div>
         <div class="layui-form-item">
+            <label class="layui-form-label">炉号:</label>
+            <div class="layui-input-block">
+                <input type="text" name="furnaceNumber" placeholder="请输入炉号" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">生产批号:</label>
+            <div class="layui-input-block">
+                <input type="text" name="supplierBatchNumber" placeholder="请输入供应商生产批号" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
             <label class="layui-form-label">钢厂:</label>
             <div class="layui-input-block">
                 <select name="steelMill">
@@ -647,6 +659,8 @@
                     layui.form.val('editGradeFormFilter', {
                         'id': data.id,
                         'operationType': data.operationType,
+                        'furnaceNumber': data.furnaceNumber,
+                        'supplierBatchNumber': data.supplierBatchNumber,
                         'time': data.time ? formatDate(data.time) : formatDate(new Date()), // 使用当前时间
                         'steelMill': data.steelMill,
                         'customer': data.customer,
