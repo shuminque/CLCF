@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>补打历史二维码</title>
+    <link rel="stylesheet" href="/static/lib/layui-v2.8.17/css/layui.css">
+    <link rel="stylesheet" href="/static/css/shipment-qr-labels.css">
+    <script src="/static/js/jquery-2.1.0.js" charset="utf-8"></script>
+    <script src="/static/js/jquery.qrcode.js" charset="utf-8"></script>
+    <script src="/static/js/shipment-qr-labels.js" charset="utf-8"></script>
+    <style>
+        .reprint-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 0 10px;
+        }
+        .reprint-toolbar input {
+            width: auto;
+        }
+        .reprint-toolbar .layui-btn {
+            margin: 0;
+        }
+        @media print {
+            .reprint-toolbar, #reprintStatus {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="layui-container">
+    <form id="reprintForm" class="reprint-toolbar">
+        <label for="reprintArrivalDate">到货日期</label>
+        <input type="date" id="reprintArrivalDate" required class="layui-input">
+        <button type="submit" id="reprintQuery" class="layui-btn layui-btn-normal">查询预览</button>
+        <button type="button" id="reprintPrint" class="layui-btn" disabled>打印二维码</button>
+    </form>
+    <p id="reprintStatus" role="status"></p>
+    <main id="qrcodeDisplayArea" aria-label="历史二维码预览"></main>
+</div>
+<script>
+    const form = document.getElementById('reprintForm');
+    const dateInput = document.getElementById('reprintArrivalDate');
+    const queryButton = document.getElementById('reprintQuery');
+    const printButton = document.getElementById('reprintPrint');
+    const statusText = document.getElementById('reprintStatus');
+
+    dateInput.value = new URLSearchParams(window.location.search).get('arrivalDate') || '';
+
+    function clearPreview() {
+        document.getElementById('qrcodeDisplayArea').textContent = '';
+        printButton.disabled = true;
+        statusText.textContent = '';
+    }
+
+    dateInput.addEventListener('input', clearPreview);
+    printButton.addEventListener('click', function () {
+        window.print();
+    });
+
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (queryButton.disabled) return;
+
+        clearPreview();
+        const arrivalDate = dateInput.value;
+        dateInput.disabled = true;
+        queryButton.disabled = true;
+        statusText.textContent = '正在查询…';
+        try {
+            const params = new URLSearchParams({arrivalDate});
+            const response = await fetch('/shipment/arrival-qr-labels?' + params, {cache: 'no-store'});
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const shipments = await response.json();
+            generateQRCode(shipments, arrivalDate);
+            printButton.disabled = shipments.length === 0;
+            statusText.textContent = shipments.length
+                ? `到货日期 ${arrivalDate}，共 ${shipments.length} 张二维码`
+                : '所选日期没有可补打的二维码。';
+        } catch (error) {
+            statusText.textContent = '查询或生成二维码失败，请重试。';
+            console.error(error);
+        } finally {
+            dateInput.disabled = false;
+            queryButton.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,8 +1,11 @@
 package com.depository_manage;
 
+import com.depository_manage.controller.FileUploadController;
 import com.depository_manage.controller.clck.ShipmentDetailsController;
+import com.depository_manage.mapper.clck.DailyCounterMapper;
 import com.depository_manage.mapper.clck.ShipmentDetailsMapper;
-import com.depository_manage.service.clck.DailyCounterService;
+import com.depository_manage.service.clck.ShipmentImportService;
+import com.depository_manage.service.clck.impl.DailyCounterServiceImpl;
 import com.depository_manage.service.clck.impl.ShipmentDetailsServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -13,28 +16,32 @@ import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactoryBuilder;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Timestamp;
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.Assert.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class ShipmentOperationDateTest {
@@ -46,12 +53,14 @@ public class ShipmentOperationDateTest {
         UnpooledDataSource source = new UnpooledDataSource("org.h2.Driver",
                 "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE", "sa", "");
         Configuration config = new Configuration(new Environment("test", new JdbcTransactionFactory(), source));
-        String resource = "mapper/clck/ShipmentDetailsMapper.xml";
-        try (InputStream stream = Resources.getResourceAsStream(resource)) {
-            new XMLMapperBuilder(stream, config, resource, config.getSqlFragments()).parse();
+        for (String resource : new String[]{"mapper/clck/ShipmentDetailsMapper.xml", "mapper/clck/DailyCounterMapper.xml"}) {
+            try (InputStream stream = Resources.getResourceAsStream(resource)) {
+                new XMLMapperBuilder(stream, config, resource, config.getSqlFragments()).parse();
+            }
         }
         session = new SqlSessionFactoryBuilder().build(config).openSession();
         try (Statement sql = session.getConnection().createStatement()) {
+            sql.execute("CREATE TABLE daily_counter (date DATE PRIMARY KEY, counter INT NOT NULL)");
             sql.execute("CREATE TABLE shipment_details (id INT AUTO_INCREMENT PRIMARY KEY, " +
                     "unique_identifier VARCHAR(100), invoice_number VARCHAR(100), customer VARCHAR(100), " +
                     "trade_mode VARCHAR(100), delivery_point VARCHAR(100), arrival_port_date DATE, " +
@@ -63,12 +72,14 @@ public class ShipmentOperationDateTest {
                     "unit_price DECIMAL(12,5), state VARCHAR(100) DEFAULT '正常')");
         }
         ShipmentDetailsController controller = new ShipmentDetailsController();
-        ReflectionTestUtils.setField(controller, "shipmentDetailsService",
-                new ShipmentDetailsServiceImpl(session.getMapper(ShipmentDetailsMapper.class)));
-        DailyCounterService counter = mock(DailyCounterService.class);
-        when(counter.findAndUpdateCounterByDate(any(LocalDate.class))).thenReturn(7);
-        ReflectionTestUtils.setField(controller, "dailyCounterService", counter);
-        mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        ShipmentDetailsServiceImpl shipments = new ShipmentDetailsServiceImpl(session.getMapper(ShipmentDetailsMapper.class));
+        DailyCounterServiceImpl counter = new DailyCounterServiceImpl(session.getMapper(DailyCounterMapper.class));
+        ShipmentImportService imports = new ShipmentImportService(new JdbcTemplate(source), new ObjectMapper(), counter, shipments);
+        ReflectionTestUtils.setField(controller, "shipmentDetailsService", shipments);
+        ReflectionTestUtils.setField(controller, "shipmentImportService", imports);
+        FileUploadController upload = new FileUploadController();
+        ReflectionTestUtils.setField(upload, "shipmentImportService", imports);
+        mvc = MockMvcBuilders.standaloneSetup(controller, upload).build();
     }
 
     @After
@@ -158,12 +169,48 @@ public class ShipmentOperationDateTest {
     }
 
     @Test
-    public void pcReturnStillSavesChosenDateToOperationAndArrivalDates() throws Exception {
+    public void pcReturnUsesChosenDateForIdentifierAndBothSavedDates() throws Exception {
         String json = submit("returnPC", "unused", "2026-10-31").andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         String uid = new ObjectMapper().readTree(json).get(0).get("uniqueIdentifier").asText();
+        assertEquals("261031-1", uid);
         assertEquals(Timestamp.valueOf("2026-10-31 00:00:00"), latestTime(uid, "返库", "time"));
         assertEquals(Timestamp.valueOf("2026-10-31 00:00:00"), latestTime(uid, "返库", "arrival_date"));
+    }
+
+    private ResultActions upload(String path, String arrivalDate, int rows) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (HSSFWorkbook workbook = new HSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet();
+            sheet.createRow(0).createCell(0).setCellValue("header");
+            for (int i = 1; i <= rows; i++) {
+                sheet.createRow(i).createCell(path.equals("/upload") ? 3 : 9).setCellValue(742);
+            }
+            workbook.write(bytes);
+        }
+        return mvc.perform(multipart(path).file(new MockMultipartFile("file", "test.xls",
+                        "application/vnd.ms-excel", bytes.toByteArray()))
+                .param("arrivalPortDate", "2026-12-01").param("arrivalDate", arrivalDate)
+                .param("invoiceNumber", "A").param("customer", "customer").param("tradeMode", "trade")
+                .param("deliveryPoint", "point").param("purchaser", "buyer").param("steelGrade", "grade")
+                .param("steelType", "mill").param("steelSize", "32.45*3.7"));
+    }
+
+    @Test
+    public void excelImportsAndPcReturnsShareOneSequencePerArrivalDate() throws Exception {
+        try (Statement sql = session.getConnection().createStatement()) {
+            sql.execute("INSERT INTO daily_counter (date, counter) VALUES ('2026-12-15', 40)");
+        }
+        upload("/upload", "2026-12-15", 2).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].uniqueIdentifier").value("261215-41"))
+                .andExpect(jsonPath("$[1].uniqueIdentifier").value("261215-42"));
+        upload("/upload/freeUpod", "2026-12-11", 1).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].uniqueIdentifier").value("261211-1"));
+        submit("returnPC", "unused", "2026-12-15").andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].uniqueIdentifier").value("261215-43"));
+        upload("/upload/freeUpod", "2026-12-15", 1).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].uniqueIdentifier").value("261215-44"));
+        assertEquals(5, count());
     }
 
     @Test

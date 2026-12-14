@@ -17,6 +17,9 @@ public interface ShipmentDetailsMapper {
     List<ArrivalNoticeRow> selectArrivalNoticeByDateRange(@Param("startDate") String startDate,
                                                        @Param("endDate") String endDate);
 
+    List<ShipmentDetails> selectArrivalQrLabels(@Param("startDate") String startDate,
+                                               @Param("endDate") String endDate);
+
     int insertShipmentDetail(ShipmentDetails shipmentDetails);
 
     ShipmentDetails selectShipmentDetailById(@Param("id") int id);

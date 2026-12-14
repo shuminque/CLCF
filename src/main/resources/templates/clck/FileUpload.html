@@ -5,38 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Upload Excel File and Display Data</title>
     <link rel="stylesheet" href="/static/lib/layui-v2.8.17/css/layui.css" media="all">
+    <link rel="stylesheet" href="/static/css/shipment-qr-labels.css">
     <script src="/static/lib/layui-v2.8.17/layui.js" charset="utf-8"></script>
     <script type="text/javascript" src="/static/js/http_unpkg.com_html5-qrcode.js" charset="utf-8"></script>
     <script type="text/javascript" src="/static/js/jquery-2.1.0.js" charset="utf-8"></script>
     <script type="text/javascript" src="/static/js/jquery.qrcode.js" charset="utf-8"></script>
+    <script src="/static/js/shipment-qr-labels.js" charset="utf-8"></script>
     <script src="/static/js/shipment-upload.js" charset="utf-8"></script>
     <style>
-        @media print {
-            body * {
-                visibility: hidden; /* Hide all content in body during print, except for elements that are explicitly visible */
-            }
-            #qrcodeDisplayArea, #qrcodeDisplayArea * {
-                visibility: visible; /* Make QR codes visible */
-            }
-            #qrcodeDisplayArea {
-                position: absolute;
-                left: 0;
-                top: 0;
-            }
-            .container {
-                page-break-inside: avoid; /* 避免二维码跨页 */
-            }
-            .layui-btn-normal {
-                display: none; /* Hide the export button during print */
-            }
-        }
-        #qrcodeDisplayArea div {
-            display: inline-block;
-            margin: 10px; /* Add space around each QR code */
-            padding: 1px; /* Optional: Adds padding around the QR code for better visibility */
-            border: 1px solid #ccc; /* Optional: Adds a border around each QR code */
-            background-color: #f9f9f9; /* Optional: Sets a background color for each QR code area */
-        }
         table {
             margin-top: 20px;
         }
@@ -151,6 +127,7 @@
             <div class="layui-input-block" style="display: flex; justify-content: center">
                 <button type="submit" class="layui-btn" lay-submit>生成二维码</button>
                 <button type="button" class="layui-btn layui-btn-primary" onclick="printQRCode()">打印二维码</button>
+                <button type="button" class="layui-btn layui-btn-primary" onclick="openShipmentQRCodeReprint()">补打历史二维码</button>
                 <button type="button" class="layui-btn layui-btn-normal" onclick="exportQRCode()">导出</button>
                 <button type="button" class="layui-btn layui-btn-normal" onclick="openArrivalNoticePrint()">原材料到货通知 打印</button>
             </div>
@@ -214,65 +191,13 @@
             });
         });
     }
-    function formatDate(dateStr) {
-        if (!dateStr) return '';
-        let date = new Date(dateStr);
-        let year = date.getFullYear();
-        let month = (date.getMonth() + 1).toString().padStart(2, '0');
-        let day = date.getDate().toString().padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    }
-    function generateQRCode(shipments) {
-        const qrcodeDisplayArea = document.getElementById('qrcodeDisplayArea');
-        qrcodeDisplayArea.innerHTML = '';
-
-        shipments.forEach((shipment, index) => {
-            let containerDiv = document.createElement('div');
-            containerDiv.className = 'container';
-            containerDiv.style.display = 'flex';
-            containerDiv.style.flexDirection = 'column'; // 垂直排列
-            containerDiv.style.alignItems = 'center';
-            containerDiv.style.marginBottom = '10px';
-            let qrDiv = document.createElement('div');
-            let textDiv = document.createElement('div');
-            textDiv.style.marginLeft = '5px';
-            textDiv.style.fontSize = '13px';
-            textDiv.innerHTML = `
-                             <strong>日期:</strong> ${formatDate(shipment.arrivalDate)}<strong><span> </span>重量:</strong> ${shipment.weight}<span>kg</span><br>
-                             <strong>钢厂:</strong> ${shipment.steelMill}<strong><span> </span>材料ID:</strong> ${shipment.uniqueIdentifier}<br>
-                             <strong>钢等:</strong> ${shipment.steelGrade}<strong>购买方:</strong> ${shipment.purchaser}<br>
-                             <strong>炉号:</strong> ${shipment.furnaceNumber}<br>
-                             <strong>尺寸:</strong> ${shipment.dimensions}<br>
-                             <strong>钢厂生产批号:</strong> ${shipment.supplierBatchNumber}<br>
-                             <strong>贸易方式:</strong> ${shipment.tradeMode}
-            `;
-            $(qrDiv).qrcode({
-                text: Object.values({
-                    arrivalDate:formatDate(shipment.arrivalDate),
-                    steelMill: shipment.steelMill,
-                    steelGrade: shipment.steelGrade,
-                    furnaceNumber: shipment.furnaceNumber,
-                    weight: shipment.weight,
-                    bundleCount: shipment.bundleCount,
-                    purchaser: shipment.purchaser,
-                    tradeMode: shipment.tradeMode,
-                    customer: shipment.customer,
-                    deliveryPoint: shipment.deliveryPoint,
-                    supplierBatchNumber: shipment.supplierBatchNumber,
-                    uniqueIdentifier:shipment.uniqueIdentifier
-                }).join('|'),
-                width: 140,
-                height: 140,
-                correctLevel: 3
-            });
-            containerDiv.appendChild(qrDiv);
-            containerDiv.appendChild(textDiv);
-            qrcodeDisplayArea.appendChild(containerDiv);
-            if ((index) % 2 === 0) {
-                let spacerDiv = document.createElement('div');
-                spacerDiv.style.height = '340px'; // 设置留空的高度
-                qrcodeDisplayArea.appendChild(spacerDiv);
-            }
+    function openShipmentQRCodeReprint() {
+        layer.open({
+            type: 2,
+            title: '补打历史二维码',
+            area: ['95%', '90%'],
+            maxmin: true,
+            content: '/shipmentQRCodeReprint?arrivalDate=' + encodeURIComponent(document.getElementById('arrivalDate').value)
         });
     }
 

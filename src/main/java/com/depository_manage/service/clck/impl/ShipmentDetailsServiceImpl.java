@@ -45,6 +45,11 @@ public class ShipmentDetailsServiceImpl implements ShipmentDetailsService {
     }
 
     @Override
+    public List<ShipmentDetails> getArrivalQrLabels(LocalDate arrivalDate) {
+        return shipmentDetailsMapper.selectArrivalQrLabels(arrivalDate.toString(), arrivalDate.plusDays(1).toString());
+    }
+
+    @Override
     public ShipmentDetails getShipmentDetailById(int id) {
         return shipmentDetailsMapper.selectShipmentDetailById(id);
     }

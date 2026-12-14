@@ -75,6 +75,11 @@ public class PageController {
         return "clck/ArrivalNoticePrint";
     }
 
+    @GetMapping("/shipmentQRCodeReprint")
+    public String shipmentQRCodeReprint() {
+        return "clck/ShipmentQRCodeReprint";
+    }
+
     @GetMapping("/freeUpload")
     public ModelAndView freeUpload() {
         ModelAndView mv = new ModelAndView();

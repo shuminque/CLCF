@@ -17,6 +17,8 @@ public interface ShipmentDetailsService {
 
     List<ArrivalNoticeRow> getMonthlyArrivalNotice(LocalDate arrivalDate);
 
+    List<ShipmentDetails> getArrivalQrLabels(LocalDate arrivalDate);
+
     ShipmentDetails getShipmentDetailById(int id);
     int countShipmentDetails(Map<String, Object> params);
     List<ShipmentDetails> getAllShipmentDetails(Map<String, Object> params);

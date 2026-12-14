@@ -14,8 +14,12 @@ import org.springframework.web.server.ResponseStatusException;
 import javax.annotation.PostConstruct;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 public class ShipmentImportService {
@@ -66,19 +70,34 @@ public class ShipmentImportService {
             }
         }
 
-        if (!rows.isEmpty()) {
-            LocalDate today = LocalDate.now();
-            int number = counter.reserveCounters(today, rows.size());
-            String prefix = today.format(ID_DATE) + "-";
-            for (ShipmentDetails row : rows) {
-                row.setUniqueIdentifier(prefix + number++);
-            }
-            rows = shipments.saveAll(rows);
-        }
+        rows = saveWithArrivalIdentifiers(rows);
         if (requestKey != null) {
             jdbc.update("UPDATE shipment_import_request SET response_json = ? WHERE request_key = ?",
                     json.writeValueAsString(rows), requestKey);
         }
         return rows;
+    }
+
+    @Transactional(transactionManager = "clckTransactionManager", rollbackFor = Exception.class)
+    public List<ShipmentDetails> saveWithArrivalIdentifiers(List<ShipmentDetails> rows) {
+        if (rows.isEmpty()) return rows;
+
+        // 按到货日期顺序锁定计数器，同一天的材料按原始行序编号。
+        Map<LocalDate, List<ShipmentDetails>> byDate = new TreeMap<>();
+        for (ShipmentDetails row : rows) {
+            if (row.getArrivalDate() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "缺少到货日期");
+            }
+            LocalDate arrivalDate = row.getArrivalDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            byDate.computeIfAbsent(arrivalDate, date -> new ArrayList<>()).add(row);
+        }
+        byDate.forEach((arrivalDate, batch) -> {
+            int number = counter.reserveCounters(arrivalDate, batch.size());
+            String prefix = arrivalDate.format(ID_DATE) + "-";
+            for (ShipmentDetails row : batch) {
+                row.setUniqueIdentifier(prefix + number++);
+            }
+        });
+        return shipments.saveAll(rows);
     }
 }

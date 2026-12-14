@@ -1,0 +1,27 @@
+#qrcodeDisplayArea div {
+    display: inline-block;
+    margin: 10px;
+    padding: 1px;
+    border: 1px solid #ccc;
+    background-color: #f9f9f9;
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    #qrcodeDisplayArea, #qrcodeDisplayArea * {
+        visibility: visible;
+    }
+    #qrcodeDisplayArea {
+        position: absolute;
+        left: 0;
+        top: 0;
+    }
+    #qrcodeDisplayArea .container {
+        page-break-inside: avoid;
+    }
+    .layui-btn-normal {
+        display: none;
+    }
+}

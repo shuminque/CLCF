@@ -4,8 +4,8 @@ import com.depository_manage.entity.BearingRecord;
 import com.depository_manage.entity.ShipmentDetails;
 import com.depository_manage.pojo.ArrivalNoticeRow;
 import com.depository_manage.service.BearingRecordService;
-import com.depository_manage.service.clck.DailyCounterService;
 import com.depository_manage.service.clck.ShipmentDetailsService;
+import com.depository_manage.service.clck.ShipmentImportService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
@@ -29,7 +28,7 @@ public class ShipmentDetailsController {
     private BearingRecordService bearingRecordService;
 
     @Autowired
-    private DailyCounterService dailyCounterService;
+    private ShipmentImportService shipmentImportService;
 
     private Date parseOperationTime(String date) {
         if (date == null || date.trim().isEmpty()) {
@@ -47,6 +46,12 @@ public class ShipmentDetailsController {
     public ResponseEntity<List<ArrivalNoticeRow>> getArrivalNotice(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate arrivalDate) {
         return ResponseEntity.ok(shipmentDetailsService.getArrivalNotice(arrivalDate.toString()));
+    }
+
+    @GetMapping("/arrival-qr-labels")
+    public ResponseEntity<List<ShipmentDetails>> getArrivalQrLabels(
+            @RequestParam("arrivalDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate arrivalDate) {
+        return ResponseEntity.ok(shipmentDetailsService.getArrivalQrLabels(arrivalDate));
     }
 
     @GetMapping("/arrivals")
@@ -187,7 +192,6 @@ public class ShipmentDetailsController {
     public ResponseEntity<List<ShipmentDetails>> returnPC(@RequestBody Map<String, String> request) {
         try {
             Date operationTime = parseOperationTime(request.get("date"));
-            List<ShipmentDetails> shipments = new ArrayList<>();
             ShipmentDetails shipment = new ShipmentDetails();
             shipment.setSteelMill(request.get("steelType"));
             shipment.setSteelGrade(request.get("steelGrade"));
@@ -210,15 +214,8 @@ public class ShipmentDetailsController {
             }
             shipment.setTime(operationTime);
             shipment.setArrivalDate(operationTime);
-            LocalDate today = LocalDate.now();
-            int counter = dailyCounterService.findAndUpdateCounterByDate(today); // 查询并更新序号
-            String index = String.valueOf(counter);
-            String uniqueIdentifier = today.format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + index; // 生成唯一标识符
             shipment.setOperationType("返库");
-            shipment.setUniqueIdentifier(uniqueIdentifier);
-            shipments.add(shipment);
-            List<ShipmentDetails> savedShipments = shipmentDetailsService.saveAll(shipments);
-            return ResponseEntity.ok(savedShipments);
+            return ResponseEntity.ok(shipmentImportService.saveWithArrivalIdentifiers(Collections.singletonList(shipment)));
         } catch (Exception e) {
             return ResponseEntity.status(400).body(null);  // Return 400 Bad Request if return operation is not allowed
         }

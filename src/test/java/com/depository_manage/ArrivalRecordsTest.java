@@ -253,4 +253,36 @@ public class ArrivalRecordsTest {
                 .andExpect(jsonPath("$.count").value(2)).andExpect(jsonPath("$.data[0].id").value(last))
                 .andExpect(jsonPath("$.data[1].id").value(first));
     }
+
+    @Test
+    public void qrReprintReturnsAllOriginalLabelsInImportOrderForTheSelectedDay() throws Exception {
+        insert("other-day", "入库", 1000, "2026-10-18 23:59:59");
+        insert("M2", "入库", 240, "2026-10-19 00:00:00");
+        insert("M2", "出库", 240);
+        insert("M2", "返库", 100);
+        insert("other-day", "入库", 999);
+        insert(" ", null, 40);
+        insert(null, null, 40);
+        for (int row = 0; row < 19; row++) {
+            insert("batch-" + row, "", 80);
+        }
+        insert("M1", null, 200, "2026-10-19 23:59:59");
+        insert("next-day", "入库", 300, "2026-10-20 00:00:00");
+
+        mvc.perform(get("/shipment/arrival-qr-labels").param("arrivalDate", "2026-10-19"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(21))
+                .andExpect(jsonPath("$[0].uniqueIdentifier").value("M2"))
+                .andExpect(jsonPath("$[0].weight").value(240.0))
+                .andExpect(jsonPath("$[0].supplierBatchNumber").value("B123"))
+                .andExpect(jsonPath("$[0].bundleCount").value(20))
+                .andExpect(jsonPath("$[20].uniqueIdentifier").value("M1"));
+        mvc.perform(get("/shipment/arrival-qr-labels").param("arrivalDate", "2026-10-20"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].uniqueIdentifier").value("next-day"));
+        mvc.perform(get("/shipment/arrival-qr-labels").param("arrivalDate", "2026-10-21"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/shipment/arrival-qr-labels").param("arrivalDate", "bad-date"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/shipment/arrival-qr-labels")).andExpect(status().isBadRequest());
+    }
 }

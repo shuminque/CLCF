@@ -70,6 +70,14 @@
                  s.dimensions, s.steel_grade, s.steel_mill
     </select>
 
+    <select id="selectArrivalQrLabels" resultMap="shipmentDetailsMap">
+        SELECT * FROM shipment_details
+        WHERE arrival_date &gt;= #{startDate} AND arrival_date &lt; #{endDate}
+          AND unique_identifier IS NOT NULL AND TRIM(unique_identifier) != ''
+          AND <include refid="originalArrivalConditions"/>
+        ORDER BY id ASC
+    </select>
+
     <!-- 插入操作 -->
     <insert id="insertShipmentDetail" parameterType="com.depository_manage.entity.ShipmentDetails" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO shipment_details (
